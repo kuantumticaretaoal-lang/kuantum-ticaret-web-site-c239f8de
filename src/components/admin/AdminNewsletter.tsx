@@ -9,6 +9,7 @@ import { Mail, Trash2, Download, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { csvCell } from "@/lib/csv";
 
 export const AdminNewsletter = () => {
   const { toast } = useToast();
@@ -33,11 +34,12 @@ export const AdminNewsletter = () => {
 
   const exportEmails = () => {
     const active = subscribers.filter(s => s.is_active);
-    const csv = "email\n" + active.map(s => s.email).join("\n");
+    const csv = "email\n" + active.map(s => csvCell(s.email)).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = "newsletter_subscribers.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   if (loading) return <p className="text-center py-8">Yükleniyor...</p>;

@@ -1,14 +1,25 @@
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+export const PRESENCE_UPDATED_EVENT = "kuantum:presence-updated";
+
 export const useOnlinePresence = () => {
   useEffect(() => {
     let presenceChannel: ReturnType<typeof supabase.channel> | null = null;
+    let disposed = false;
+    let generation = 0;
+    const stop = async () => {
+      const channel = presenceChannel;
+      presenceChannel = null;
+      if (channel) { await channel.untrack(); await supabase.removeChannel(channel); }
+    };
 
     const setupPresence = async () => {
+      const current = ++generation;
+      await stop();
       const { data: { user } } = await supabase.auth.getUser();
       
-      if (!user) return;
+      if (!user || disposed || current !== generation) return;
 
       // Kullanıcı bilgilerini al
       const { data: profile } = await supabase
@@ -22,6 +33,7 @@ export const useOnlinePresence = () => {
         _user_id: user.id,
         _role: 'admin' as const,
       });
+      if (disposed || current !== generation) return;
 
       presenceChannel = supabase.channel("online-users", {
         config: {
@@ -33,7 +45,7 @@ export const useOnlinePresence = () => {
 
       presenceChannel
         .on("presence", { event: "sync" }, () => {
-          // Presence durumu güncellendi
+          window.dispatchEvent(new Event(PRESENCE_UPDATED_EVENT));
         })
         .subscribe(async (status) => {
           if (status === "SUBSCRIBED") {
@@ -56,13 +68,17 @@ export const useOnlinePresence = () => {
         });
     };
 
-    setupPresence();
+    const start = () => { void setupPresence().catch(() => { /* Optional presence must not break shopping. */ }); };
+    start();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      setTimeout(() => { if (!disposed) start(); }, 0);
+    });
 
     return () => {
-      if (presenceChannel) {
-        presenceChannel.untrack();
-        supabase.removeChannel(presenceChannel);
-      }
+      disposed = true;
+      generation++;
+      subscription.unsubscribe();
+      void stop().catch(() => {});
     };
   }, []);
 };

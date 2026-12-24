@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { Users, UserCheck, TrendingUp } from "lucide-react";
 import { logger } from "@/lib/logger";
+import { PRESENCE_UPDATED_EVENT } from "@/hooks/use-online-presence";
 
 interface OnlineUser {
   userId: string;
@@ -23,7 +24,7 @@ export const AdminUserStats = () => {
 
   useEffect(() => {
     loadStats();
-    setupOnlineTracking();
+    const stopTracking = setupOnlineTracking();
 
     const channel = supabase
       .channel("user-stats-changes")
@@ -33,6 +34,7 @@ export const AdminUserStats = () => {
       .subscribe();
 
     return () => {
+      stopTracking();
       supabase.removeChannel(channel);
     };
   }, []);
@@ -46,16 +48,10 @@ export const AdminUserStats = () => {
   }, [onlineUsers.length, totalUsers]);
 
   const setupOnlineTracking = () => {
-    const presenceChannel = supabase.channel("online-users", {
-      config: {
-        presence: {
-          key: "user_presence",
-        },
-      },
-    });
-
-    presenceChannel
-      .on("presence", { event: "sync" }, () => {
+    const update = () => {
+        // The global presence hook owns this subscription; do not add callbacks after subscribe.
+        const presenceChannel = supabase.getChannels().find(channel => channel.topic === "realtime:online-users");
+        if (!presenceChannel) { setOnlineUsers([]); return; }
         const state = presenceChannel.presenceState();
         const users: OnlineUser[] = [];
         
@@ -74,12 +70,10 @@ export const AdminUserStats = () => {
         });
         
         setOnlineUsers(users);
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(presenceChannel);
     };
+    update();
+    window.addEventListener(PRESENCE_UPDATED_EVENT, update);
+    return () => window.removeEventListener(PRESENCE_UPDATED_EVENT, update);
   };
 
   const loadStats = async () => {

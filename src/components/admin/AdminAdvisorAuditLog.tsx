@@ -7,18 +7,13 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Download, FileJson, RefreshCw, Shield, FileSpreadsheet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { csvCell } from "@/lib/csv";
 
 type Row = {
   id: string; created_at: string; user_email: string | null; prompt: string;
   response: string | null; model: string | null; status_code: number | null;
   error_code: string | null; latency_ms: number | null; message_count: number | null;
   ip_address: string | null; user_agent: string | null;
-};
-
-const csvEscape = (v: unknown) => {
-  if (v === null || v === undefined) return "";
-  const s = String(v).replace(/\r?\n/g, " ");
-  return `"${s.replace(/"/g, '""')}"`;
 };
 
 export const AdminAdvisorAuditLog = () => {
@@ -58,7 +53,7 @@ export const AdminAdvisorAuditLog = () => {
     const headers = ["created_at","user_email","model","status_code","error_code","latency_ms","message_count","ip_address","prompt","response"];
     const lines = [headers.join(",")];
     for (const r of filtered) {
-      lines.push(headers.map((h) => csvEscape((r as any)[h])).join(","));
+      lines.push(headers.map((h) => csvCell((r as any)[h])).join(","));
     }
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
