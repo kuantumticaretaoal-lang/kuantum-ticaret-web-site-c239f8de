@@ -46,6 +46,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: corsHeaders });
 
   try {
     // Rate limiting by IP
@@ -57,7 +58,24 @@ serve(async (req) => {
       );
     }
 
-    const { message, threadId } = await req.json();
+    const { message, threadId, guestToken } = await req.json();
+    if (typeof threadId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(threadId)) {
+      return new Response(JSON.stringify({ error: "Conversation required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const caller = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: req.headers.get("Authorization") || `Bearer ${anonKey}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: allowed, error: accessError } = await caller.rpc("can_access_support_thread", {
+      p_thread_id: threadId, p_guest_token: typeof guestToken === "string" ? guestToken : null,
+    });
+    if (accessError || allowed !== true) {
+      return new Response(JSON.stringify({ error: "Conversation access denied" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Input validation
     if (!message || typeof message !== "string") {
@@ -80,19 +98,20 @@ serve(async (req) => {
       );
     }
 
+    const reply = async (content: string) => {
+      const now = Date.now();
+      const { error } = await supabase.from("live_support_messages").insert([
+        { thread_id: threadId, role: "user", content: sanitizedMessage, created_at: new Date(now).toISOString() },
+        { thread_id: threadId, role: "assistant", content, created_at: new Date(now + 1).toISOString() },
+      ]);
+      if (error) throw new Error("Conversation could not be saved");
+      await supabase.from("live_support_threads").update({ last_message_at: new Date(now + 1).toISOString() }).eq("id", threadId);
+      return new Response(JSON.stringify({ response: content }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    };
     // Check for restricted topics
     if (containsRestrictedTopic(sanitizedMessage)) {
-      return new Response(
-        JSON.stringify({ 
-          response: "Üzgünüm, bu konuda size yardımcı olamıyorum. 🔒 Güvenlik ve teknik altyapı hakkında bilgi paylaşamam. Ürünlerimiz, siparişleriniz veya diğer konularda size yardımcı olmaktan mutluluk duyarım!" 
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return await reply("Üzgünüm, bu konuda size yardımcı olamıyorum. 🔒 Güvenlik ve teknik altyapı hakkında bilgi paylaşamam. Ürünlerimiz, siparişleriniz veya diğer konularda size yardımcı olmaktan mutluluk duyarım!");
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Get previous messages for context (last 8 messages)
     let contextMessages: { role: string; content: string }[] = [];
@@ -101,11 +120,11 @@ serve(async (req) => {
         .from("live_support_messages")
         .select("role, content")
         .eq("thread_id", threadId)
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: false })
         .limit(8);
 
       if (prevMessages) {
-        contextMessages = prevMessages.map((m) => ({
+        contextMessages = prevMessages.reverse().map((m) => ({
           role: m.role === "assistant" ? "assistant" : "user",
           content: m.content,
         }));
@@ -270,12 +289,7 @@ ${policyList || "İade, gizlilik ve diğer politikalarımız sitede mevcuttur."}
     const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
     
     if (!lovableApiKey) {
-      return new Response(
-        JSON.stringify({ 
-          response: `Merhaba! 🛍️ Size yardımcı olmak için buradayım. Ürünlerimiz, siparişleriniz veya herhangi bir konuda sorularınızı yanıtlayabilirim. İletişim: ${siteSettings?.email || "info@kuantumticaret.com"} | ${siteSettings?.phone || ""}` 
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return await reply(`Merhaba! 🛍️ Size yardımcı olmak için buradayım. Ürünlerimiz, siparişleriniz veya herhangi bir konuda sorularınızı yanıtlayabilirim. İletişim: ${siteSettings?.email || "info@kuantumticaret.com"} | ${siteSettings?.phone || ""}`);
     }
 
     // Build messages array
@@ -323,10 +337,7 @@ ${policyList || "İade, gizlilik ve diğer politikalarımız sitede mevcuttur."}
           continue;
         }
 
-        return new Response(
-          JSON.stringify({ response: assistantResponse }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return await reply(String(assistantResponse));
       } catch (err) {
         lastError = err as Error;
         continue;
@@ -362,10 +373,7 @@ ${policyList || "İade, gizlilik ve diğer politikalarımız sitede mevcuttur."}
       fallbackResponse = `Sorunuzu aldım! 💬 Ürünler, siparişler, kargo veya diğer konularda sorularınızı yanıtlayabilirim.\n\n📧 ${siteSettings?.email || ""}\n📞 ${siteSettings?.phone || ""}`;
     }
     
-    return new Response(
-      JSON.stringify({ response: fallbackResponse }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return await reply(fallbackResponse);
   } catch (error) {
     const corsHeaders = getCorsHeaders(req);
     return new Response(

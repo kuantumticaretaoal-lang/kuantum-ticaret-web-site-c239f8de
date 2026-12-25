@@ -22,6 +22,13 @@
       "when": 1798127320806,
       "tag": "0002_profile_creation_missing_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798219598072,
+      "tag": "0003_private_guest_support_credentials",
+      "breakpoints": true
     }
   ]
 }

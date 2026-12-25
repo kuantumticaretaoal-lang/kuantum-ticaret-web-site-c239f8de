@@ -2369,6 +2369,30 @@ export type Database = {
           },
         ]
       }
+      support_guest_credentials: {
+        Row: {
+          thread_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          thread_id: string
+          token_hash: string
+        }
+        Update: {
+          thread_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_guest_credentials_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: true
+            referencedRelation: "live_support_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_ticket_messages: {
         Row: {
           attachments: Json | null
@@ -2697,6 +2721,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_support_thread: {
+        Args: { p_guest_token?: string; p_thread_id: string }
+        Returns: boolean
+      }
       email_has_password: { Args: { p_email: string }; Returns: boolean }
       generate_hashed_backup_code: {
         Args: { user_id_param: string }
@@ -2727,6 +2755,23 @@ export type Database = {
       }
       is_premium_user: { Args: { p_user_id: string }; Returns: boolean }
       lookup_referral_owner: { Args: { p_code: string }; Returns: string }
+      open_support_thread: { Args: { p_device_id: string }; Returns: Json }
+      read_support_messages: {
+        Args: { p_guest_token?: string; p_thread_id: string }
+        Returns: {
+          content: string
+          created_at: string
+          id: string
+          role: string
+          thread_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "live_support_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       redeem_loyalty_points: {
         Args: { p_order_id: string; p_points: number }
         Returns: Json

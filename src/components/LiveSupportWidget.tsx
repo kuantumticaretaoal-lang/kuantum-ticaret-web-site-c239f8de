@@ -30,6 +30,7 @@ export const LiveSupportWidget = () => {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
+  const guestToken = useRef<string | null>(null);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState<boolean>(
     typeof window !== "undefined" && browserStorage.getItem("live_support_disclaimer_v1") === "1"
   );
@@ -60,51 +61,48 @@ export const LiveSupportWidget = () => {
   const loadOrCreateThread = async () => {
     const deviceId = getDeviceId();
     const { data: { user } } = await supabase.auth.getUser();
-
-    // Check for existing thread
-    const { data: existingThread } = await supabase
-      .from("live_support_threads")
-      .select("id")
-      .eq("device_id", deviceId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (existingThread) {
-      setThreadId(existingThread.id);
-      loadMessages(existingThread.id);
-    } else {
-      // Create new thread
-      const { data: newThread } = await supabase
-        .from("live_support_threads")
-        .insert({
-          device_id: deviceId,
-          user_id: user?.id || null,
-        })
-        .select()
-        .single();
-
-      if (newThread) {
-        setThreadId(newThread.id);
-        // Add welcome message
-        const welcomeMsg: Message = {
-          id: "welcome",
-          role: "assistant",
-          content: "Merhaba! Size nasıl yardımcı olabilirim? 🛍️",
-          created_at: new Date().toISOString(),
-        };
-        setMessages([welcomeMsg]);
-      }
+    guestToken.current = null;
+    if (!user) {
+      try {
+        const saved = JSON.parse(browserStorage.getItem("kuantum:guest-support:v1") || "null");
+        if (saved && typeof saved.id === "string" && /^[0-9a-f-]{36}$/i.test(saved.id)
+          && typeof saved.token === "string" && /^[0-9a-f]{64}$/.test(saved.token)) {
+          guestToken.current = saved.token;
+          if (await loadMessages(saved.id)) { setThreadId(saved.id); return; }
+        }
+      } catch { /* Invalid legacy data cannot authorize a conversation. */ }
     }
+    const { data, error } = await supabase.rpc("open_support_thread", { p_device_id: deviceId });
+    const opened = data as { id?: string; guest_token?: string | null } | null;
+    if (error || !opened?.id) {
+      setMessages([{ id: "error", role: "assistant", content: "Sohbet şu anda açılamıyor. Lütfen yeniden deneyin.", created_at: new Date().toISOString() }]);
+      return;
+    }
+    guestToken.current = opened.guest_token || null;
+    if (!user && opened.guest_token) {
+      browserStorage.setItem("kuantum:guest-support:v1", JSON.stringify({ id: opened.id, token: opened.guest_token }));
+    }
+    setThreadId(opened.id);
+    await loadMessages(opened.id);
   };
 
-  const loadMessages = async (tid: string) => {
-    const { data } = await supabase
-      .from("live_support_messages")
-      .select("*")
-      .eq("thread_id", tid)
-      .order("created_at", { ascending: true });
+  useEffect(() => {
+    let disposed = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
+      setTimeout(() => {
+        if (!disposed && isOpen && disclaimerAccepted) { setThreadId(null); void loadOrCreateThread(); }
+      }, 0);
+    });
+    return () => { disposed = true; subscription.unsubscribe(); };
+  }, [isOpen, disclaimerAccepted]);
 
+  const loadMessages = async (tid: string) => {
+    const { data, error } = await supabase.rpc("read_support_messages", {
+      p_thread_id: tid,
+      p_guest_token: guestToken.current || undefined,
+    });
+    if (error) return false;
     if (data && data.length > 0) {
       setMessages(data.map(m => ({
         id: m.id,
@@ -120,6 +118,7 @@ export const LiveSupportWidget = () => {
         created_at: new Date().toISOString(),
       }]);
     }
+    return true;
   };
 
   const sendMessage = async () => {
@@ -138,44 +137,22 @@ export const LiveSupportWidget = () => {
     };
     setMessages(prev => [...prev, userMsg]);
 
-    // Save user message to DB
-    await supabase.from("live_support_messages").insert({
-      thread_id: threadId,
-      role: "user",
-      content: userMessage,
-    });
-
-    // Update thread last message time
-    await supabase
-      .from("live_support_threads")
-      .update({ last_message_at: new Date().toISOString() })
-      .eq("id", threadId);
-
     try {
       // Call AI for response
       const response = await supabase.functions.invoke("ai-support-chat", {
         body: {
           message: userMessage,
           threadId: threadId,
+          guestToken: guestToken.current,
         },
       });
+      if (response.error || response.data?.error) throw new Error("Sohbet isteği başarısız");
 
       const aiResponse = response.data?.response || "Üzgünüm, şu anda yanıt veremiyorum. Lütfen daha sonra tekrar deneyin.";
 
-      // Save assistant message to DB
-      const { data: savedMsg } = await supabase
-        .from("live_support_messages")
-        .insert({
-          thread_id: threadId,
-          role: "assistant",
-          content: aiResponse,
-        })
-        .select()
-        .single();
-
       // Add to UI
       const assistantMsg: Message = {
-        id: savedMsg?.id || `assistant-${Date.now()}`,
+        id: `assistant-${Date.now()}`,
         role: "assistant",
         content: aiResponse,
         created_at: new Date().toISOString(),
@@ -309,7 +286,7 @@ export const LiveSupportWidget = () => {
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}
                 disabled={loading}
               />
-              <Button size="icon" onClick={sendMessage} disabled={loading || !input.trim()}>
+              <Button size="icon" aria-label="Mesaj gönder" onClick={sendMessage} disabled={loading || !input.trim() || !threadId}>
                 <Send className="h-4 w-4" />
               </Button>
             </div>
