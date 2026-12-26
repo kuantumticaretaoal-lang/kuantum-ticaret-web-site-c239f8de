@@ -49,7 +49,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^3.6.0",
-    "dompurify": "^3.4.17",
+    "dompurify": "3.5.0",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.36.0",
     "html2canvas": "^1.4.1",
@@ -64,21 +64,16 @@
     "react-hook-form": "^7.61.1",
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^2.1.9",
-    "react-router-dom": "^7.18.4",
+    "react-router-dom": "7.18.5",
     "recharts": "^2.15.4",
     "sonner": "^1.7.4",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
-    "terser": "^5.46.0",
+    "terser": "5.51.3",
     "three": "0.160.0",
     "vaul": "^0.9.9",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "4.6.6"
-  },
-  "overrides": {
-    "lodash": "4.18.1",
-    "fflate": "0.8.3",
-    "dompurify": "3.4.17"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
