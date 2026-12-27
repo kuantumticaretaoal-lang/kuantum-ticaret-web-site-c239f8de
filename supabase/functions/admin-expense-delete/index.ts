@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { random6DigitCode } from "../_shared/recovery-security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,10 +13,6 @@ function json(payload: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-function random6DigitCode() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
 async function sha256Hex(input: string): Promise<string> {

@@ -1,0 +1,70 @@
+CREATE OR REPLACE FUNCTION public.generate_hashed_backup_code(user_id_param uuid) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,extensions AS $$ DECLARE plain text; BEGIN IF auth.uid() IS NULL OR auth.uid() <> user_id_param THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF; PERFORM pg_advisory_xact_lock(hashtextextended(user_id_param::text,1)); plain := upper(encode(gen_random_bytes(20),'hex')); DELETE FROM public.backup_codes WHERE user_id=user_id_param; INSERT INTO public.backup_codes(user_id,code,used) VALUES(user_id_param,encode(digest(plain,'sha256'),'hex'),false); RETURN plain; END $$;
+CREATE OR REPLACE FUNCTION public.verify_backup_code(user_id_param uuid,plain_code text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,extensions AS $$ BEGIN IF auth.uid() IS NULL OR auth.uid() <> user_id_param THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF; RETURN EXISTS(SELECT 1 FROM public.backup_codes WHERE user_id=user_id_param AND code=encode(digest(upper(btrim(plain_code)),'sha256'),'hex') AND used=false); END $$;
+CREATE OR REPLACE FUNCTION public.get_loyalty_balance(p_user_id uuid) RETURNS integer LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$ BEGIN IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF; RETURN (SELECT coalesce(sum(points),0)::int FROM public.loyalty_points WHERE user_id=p_user_id); END $$;
+REVOKE EXECUTE ON FUNCTION public.generate_hashed_backup_code(uuid),public.verify_backup_code(uuid,text),public.get_loyalty_balance(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.generate_hashed_backup_code(uuid),public.verify_backup_code(uuid,text),public.get_loyalty_balance(uuid) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.increment_coupon_usage(uuid),public.redeem_loyalty_points(integer,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.increment_coupon_usage(uuid),public.redeem_loyalty_points(integer,uuid) TO service_role;
+DROP POLICY "Users can create orders" ON public.orders;
+DROP POLICY "Users can create their order items" ON public.order_items;
+CREATE POLICY "Admins create orders" ON public.orders FOR INSERT TO authenticated WITH CHECK ((select public.has_role((select auth.uid()),'admin')));
+DROP POLICY "Anyone can insert filter events" ON public.filter_events;
+CREATE POLICY "Validated filter submissions" ON public.filter_events FOR INSERT TO anon,authenticated WITH CHECK (((user_id=(select auth.uid())) OR ((select auth.uid()) IS NULL AND user_id IS NULL)) AND device_id IS NOT NULL AND length(device_id) BETWEEN 1 AND 200 AND event_type IN ('apply','clear','chip_remove','result') AND length(filter_key) BETWEEN 1 AND 100 AND (filter_value IS NULL OR length(filter_value)<=500) AND (result_count IS NULL OR result_count BETWEEN 0 AND 1000000) AND page_path LIKE '/%' AND length(page_path)<=500);
+DROP POLICY "Anyone can subscribe" ON public.newsletters;
+CREATE POLICY "Validated newsletter subscriptions" ON public.newsletters FOR INSERT TO anon,authenticated WITH CHECK (((user_id=(select auth.uid())) OR ((select auth.uid()) IS NULL AND user_id IS NULL)) AND email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' AND length(email)<=254 AND is_active=true AND unsubscribed_at IS NULL);
+DROP POLICY "Users can upload custom files" ON storage.objects;
+CREATE POLICY "Upload own custom files" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='custom-files' AND (storage.foldername(name))[1]=(select auth.uid()::text));
+DROP POLICY "Anyone can view social logos" ON storage.objects;
+DROP POLICY "Avatar images are publicly accessible" ON storage.objects;
+DROP POLICY "Public can view product images" ON storage.objects;
+CREATE POLICY "List own public media or administer" ON storage.objects FOR SELECT TO authenticated USING (bucket_id IN ('social-logos','avatars','product-images') AND (owner_id=(select auth.uid()::text) OR (select public.has_role((select auth.uid()),'admin'))));
+CREATE OR REPLACE FUNCTION public.checkout_verified_cart(p_delivery_type text,p_payment_method text,p_coupon_code text DEFAULT NULL,p_loyalty_points integer DEFAULT 0,p_currency_code text DEFAULT 'TRY') RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE caller uuid:=auth.uid(); c record; p public.products%rowtype; a jsonb; ornament public.product_ornaments%rowtype; canonical jsonb; selections jsonb:='[]'; unit_price numeric; subtotal numeric:=0; premium_pct numeric:=0; free_ship boolean:=false; shipping numeric:=0; discount numeric:=0; coupon_discount numeric:=0; coupon public.coupons%rowtype; balance integer; address text; o public.orders%rowtype; amount integer; before_points numeric;
+BEGIN
+ IF caller IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+ IF p_delivery_type NOT IN ('home_delivery','pickup') OR p_payment_method NOT IN ('cash','iban') OR p_delivery_type IS NULL OR p_payment_method IS NULL OR p_loyalty_points IS NULL OR p_loyalty_points<0 OR p_currency_code IS NULL OR p_currency_code !~ '^[A-Z]{3}$' THEN RAISE EXCEPTION 'Invalid checkout'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(caller::text,2));
+ IF p_delivery_type='home_delivery' THEN SELECT concat_ws(', ',nullif(btrim(pr.address),''),nullif(btrim(pr.district),''),nullif(btrim(pr.province),'')) INTO address FROM public.profiles pr WHERE pr.id=caller AND length(btrim(pr.address))>0 AND length(btrim(pr.district))>0 AND length(btrim(pr.province))>0; IF address IS NULL THEN RAISE EXCEPTION 'Adres bilgilerinizi tamamlayın'; END IF; END IF;
+ IF (SELECT count(*) FROM public.cart WHERE user_id=caller) NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'Sepet boş veya çok büyük'; END IF;
+ FOR c IN SELECT * FROM public.cart WHERE user_id=caller ORDER BY id FOR UPDATE LOOP
+ SELECT * INTO p FROM public.products WHERE id=c.product_id FOR SHARE;
+ IF NOT FOUND OR p.stock_status='out_of_stock' OR c.quantity NOT BETWEEN 1 AND 999 OR (NOT coalesce(p.made_to_order,false) AND p.stock_quantity IS NOT NULL AND (SELECT sum(quantity) FROM public.cart WHERE user_id=caller AND product_id=p.id)>p.stock_quantity) THEN RAISE EXCEPTION 'Ürün veya stok uygun değil'; END IF;
+ IF p.is_name_customizable AND nullif(btrim(c.custom_name),'') IS NULL THEN RAISE EXCEPTION 'İsim gerekli'; END IF;
+ IF cardinality(p.available_sizes)>0 AND NOT coalesce(c.selected_size=ANY(p.available_sizes),false) THEN RAISE EXCEPTION 'Beden gerekli'; END IF;
+ IF p.allows_custom_photo AND nullif(c.custom_photo_url,'') IS NULL THEN RAISE EXCEPTION 'Fotoğraf gerekli'; END IF;
+ IF c.custom_photo_url IS NOT NULL AND split_part(c.custom_photo_url,'/',1)<>caller::text THEN RAISE EXCEPTION 'Dosya erişimi reddedildi'; END IF;
+ IF length(coalesce(c.custom_name,''))>2048 OR length(coalesce(c.selected_size,''))>2048 OR length(coalesce(c.bracelet_cord_color,''))>2048 THEN RAISE EXCEPTION 'Seçim çok uzun'; END IF;
+ canonical:='[]'; unit_price:=coalesce(p.discounted_price,p.price);
+ IF unit_price IS NULL OR unit_price<0 THEN RAISE EXCEPTION 'Ürün fiyatı geçersiz'; END IF;
+ IF c.selected_ornaments IS NOT NULL AND (jsonb_typeof(c.selected_ornaments)<>'array' OR jsonb_array_length(c.selected_ornaments)>100) THEN RAISE EXCEPTION 'Aksesuar seçimi geçersiz'; END IF;
+ FOR a IN SELECT value FROM jsonb_array_elements(coalesce(c.selected_ornaments,'[]')) LOOP
+ SELECT * INTO ornament FROM public.product_ornaments WHERE id=(a->>'id')::uuid AND product_id=p.id AND is_active=true FOR SHARE;
+ amount:=(a->>'quantity')::integer;
+ IF NOT FOUND OR amount IS NULL OR amount NOT BETWEEN 1 AND 999 OR (a->>'quantity')::numeric<>amount OR ornament.extra_price<0 OR (ornament.max_per_product IS NOT NULL AND amount>ornament.max_per_product) OR EXISTS(SELECT 1 FROM jsonb_array_elements(canonical) v WHERE v->>'id'=ornament.id::text) THEN RAISE EXCEPTION 'Aksesuar seçimi geçersiz'; END IF;
+ canonical:=canonical||jsonb_build_array(jsonb_build_object('id',ornament.id,'name',ornament.name,'extra_price',ornament.extra_price,'quantity',amount)); unit_price:=unit_price+ornament.extra_price*amount;
+ END LOOP;
+ subtotal:=subtotal+unit_price*c.quantity;
+ selections:=selections||jsonb_build_array(jsonb_build_object('product_id',p.id,'quantity',c.quantity,'price',unit_price,'custom_name',c.custom_name,'selected_size',c.selected_size,'custom_photo_url',c.custom_photo_url,'selected_ornaments',canonical,'bracelet_cord_color',c.bracelet_cord_color));
+ END LOOP;
+ SELECT coalesce(max(pl.discount_percent),0),coalesce(bool_or(pl.free_shipping),false) INTO premium_pct,free_ship FROM public.premium_memberships pm JOIN public.premium_plans pl ON pl.id=pm.plan_id WHERE pm.user_id=caller AND pm.status='active' AND (pm.expires_at IS NULL OR pm.expires_at>now());
+ SELECT coalesce(base_fee,0) INTO shipping FROM public.shipping_settings WHERE delivery_type=p_delivery_type AND is_active=true ORDER BY id LIMIT 1; shipping:=coalesce(shipping,0); IF free_ship THEN shipping:=0; END IF;
+ IF nullif(btrim(p_coupon_code),'') IS NOT NULL THEN
+ SELECT * INTO coupon FROM public.coupons WHERE upper(btrim(code))=upper(btrim(p_coupon_code)) AND is_active=true FOR UPDATE;
+ IF NOT FOUND OR (coupon.expires_at IS NOT NULL AND coupon.expires_at<now()) OR (coupon.max_uses IS NOT NULL AND coalesce(coupon.current_uses,0)>=coupon.max_uses) OR subtotal<coalesce(coupon.min_order_amount,0) OR EXISTS(SELECT 1 FROM public.coupon_usages WHERE coupon_id=coupon.id AND user_id=caller) THEN RAISE EXCEPTION 'Kupon geçersiz'; END IF;
+ coupon_discount:=CASE WHEN coupon.discount_type='percentage' THEN subtotal*coupon.discount_value/100 ELSE coupon.discount_value END;
+ END IF;
+ discount:=least(subtotal,greatest(0,coupon_discount)+subtotal*least(100,greatest(0,premium_pct))/100);
+ before_points:=greatest(0,subtotal-discount+shipping);
+ SELECT coalesce(sum(points),0)::int INTO balance FROM public.loyalty_points WHERE user_id=caller;
+ IF p_loyalty_points>balance OR p_loyalty_points>floor(before_points) THEN RAISE EXCEPTION 'Puan miktarı geçersiz'; END IF;
+ INSERT INTO public.orders(user_id,delivery_type,delivery_address,status,shipping_fee,subtotal_amount,discount_amount,total_amount,applied_coupon_code,currency_code,payment_method,payment_status,loyalty_points_used,loyalty_discount_amount)
+ VALUES(caller,p_delivery_type::public.delivery_type,address,'pending',shipping,subtotal,discount,before_points-p_loyalty_points,coupon.code,p_currency_code,p_payment_method,CASE WHEN p_payment_method='iban' THEN 'awaiting_transfer' ELSE 'pending' END,p_loyalty_points,p_loyalty_points) RETURNING * INTO o;
+ FOR a IN SELECT value FROM jsonb_array_elements(selections) LOOP INSERT INTO public.order_items(order_id,product_id,quantity,price,custom_name,selected_size,custom_photo_url,selected_ornaments,bracelet_cord_color) VALUES(o.id,(a->>'product_id')::uuid,(a->>'quantity')::int,(a->>'price')::numeric,a->>'custom_name',a->>'selected_size',a->>'custom_photo_url',a->'selected_ornaments',a->>'bracelet_cord_color'); END LOOP;
+ IF p_loyalty_points>0 THEN INSERT INTO public.loyalty_points(user_id,points,description,order_id) VALUES(caller,-p_loyalty_points,'Sipariş puan harcaması',o.id); END IF;
+ IF coupon.id IS NOT NULL THEN INSERT INTO public.coupon_usages(coupon_id,user_id,order_id) VALUES(coupon.id,caller,o.id); UPDATE public.coupons SET current_uses=coalesce(current_uses,0)+1 WHERE id=coupon.id; END IF;
+ DELETE FROM public.cart WHERE user_id=caller;
+ RETURN to_jsonb(o);
+END $$;
+REVOKE ALL ON FUNCTION public.checkout_verified_cart(text,text,text,integer,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.checkout_verified_cart(text,text,text,integer,text) TO authenticated;
+CREATE INDEX IF NOT EXISTS filter_events_user_created_idx ON public.filter_events(user_id,created_at DESC);

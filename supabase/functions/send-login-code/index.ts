@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { safeRedirectUrl } from "../_shared/recovery-security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,30 +35,6 @@ async function sha256(input: string): Promise<string> {
     .join("");
 }
 
-function safeRedirectUrl(rawUrl: unknown, req: Request) {
-  const requestOrigin = req.headers.get("origin") ?? "https://kuantum-ticaret-web-site.lovable.app";
-  const fallback = new URL("/account", requestOrigin).toString();
-
-  if (!rawUrl) return fallback;
-
-  try {
-    const url = new URL(String(rawUrl));
-    const allowedHosts = [
-      new URL(requestOrigin).host,
-      "kuantum-ticaret-web-site.lovable.app",
-      "id-preview--67f2667a-2bfc-4afb-b383-88792d91ca22.lovable.app",
-      "67f2667a-2bfc-4afb-b383-88792d91ca22.lovableproject.com",
-    ];
-
-    if (allowedHosts.includes(url.host)) {
-      return url.toString();
-    }
-  } catch {
-  }
-
-  return fallback;
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -89,22 +66,20 @@ serve(async (req) => {
       .maybeSingle();
 
     if (step === "check") {
-      if (!profile) {
-        return json({ ok: true, twoFactorEnabled: false });
-      }
-
-      const { data: settings } = await admin
-        .from("two_factor_settings")
-        .select("is_enabled")
-        .eq("user_id", profile.id)
-        .maybeSingle();
-
+      const caller = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+      });
+      const { data: identity, error: authError } = await caller.auth.getUser();
+      if (authError || !identity.user) return json({ ok: false, error: "Giriş gerekli" }, 401);
+      if (identity.user.email?.toLowerCase() !== normalizedEmail) return json({ ok: false, error: "Erişim reddedildi" }, 403);
+      const { data: settings } = await caller.from("two_factor_settings").select("is_enabled").eq("user_id", identity.user.id).maybeSingle();
       return json({ ok: true, twoFactorEnabled: settings?.is_enabled === true });
     }
 
     if (!profile) {
       return json({ ok: false, error: "Geçersiz bilgiler" });
     }
+    const profileId = profile.id;
 
     async function issueLoginCode() {
       const plain = random6();
@@ -114,11 +89,11 @@ serve(async (req) => {
       await admin
         .from("login_verification_codes")
         .delete()
-        .eq("user_id", profile.id)
+        .eq("user_id", profileId)
         .is("used_at", null);
 
       const { error: insertError } = await admin.from("login_verification_codes").insert({
-        user_id: profile.id,
+        user_id: profileId,
         email: normalizedEmail,
         code_hash: codeHash,
         expires_at: expiresAt,
@@ -282,21 +257,17 @@ serve(async (req) => {
         return json({ ok: false, error: "Yedek kod geçersiz veya kullanılmış" });
       }
 
-      const { error: consumeError } = await admin
+      /* Consume only after the recovery email was successfully delivered. */
+      const consumeBackupCode = () => admin
         .from("backup_codes")
         .update({ used: true, used_at: new Date().toISOString() })
         .eq("id", matchingCode.id);
-
-      if (consumeError) {
-        console.error("Failed to consume backup code", consumeError);
-        return json({ ok: false, error: "Yedek kod kullanılamadı" });
-      }
 
       const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
         type: "recovery",
         email: normalizedEmail,
         options: {
-          redirectTo: safeRedirectUrl(redirectTo, req),
+          redirectTo: safeRedirectUrl(redirectTo),
         },
       });
 
@@ -342,9 +313,11 @@ serve(async (req) => {
       }
 
       if (!emailSent) {
-        return json({ ok: true, reset_link: recoveryLink, fallback_used: true });
+        return json({ ok: false, error: "Kurtarma e-postası gönderilemedi. Lütfen yeniden deneyin." }, 503);
       }
 
+      const { error: consumeError } = await consumeBackupCode();
+      if (consumeError) return json({ ok: false, error: "Kurtarma tamamlanamadı" }, 500);
       return json({ ok: true, email_sent: true });
     }
 

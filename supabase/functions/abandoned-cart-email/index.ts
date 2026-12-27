@@ -218,7 +218,7 @@ const handler = async (req: Request): Promise<Response> => {
 
         emailsSent.push(profile.email);
       } catch (emailError: any) {
-        console.error(`Error sending email to ${profile.email}:`, emailError);
+        console.error("Reminder delivery failed");
         errors.push(profile.email);
       }
     }

@@ -364,16 +364,6 @@ const LoginPage = () => {
 
       backupForm.reset();
 
-      if (data?.reset_link) {
-        toast({
-          title: "Kurtarma doğrulandı",
-          description: "Şifre sıfırlama bağlantısı doğrudan açılıyor.",
-          duration: 5000,
-        });
-        window.location.assign(data.reset_link);
-        return;
-      }
-
       toast({
         title: "Hesabınız kurtarıldı",
         description: "E-posta adresinize şifre sıfırlama bağlantısı gönderildi.",

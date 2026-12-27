@@ -2725,6 +2725,16 @@ export type Database = {
         Args: { p_guest_token?: string; p_thread_id: string }
         Returns: boolean
       }
+      checkout_verified_cart: {
+        Args: {
+          p_coupon_code?: string
+          p_currency_code?: string
+          p_delivery_type: string
+          p_loyalty_points?: number
+          p_payment_method: string
+        }
+        Returns: Json
+      }
       email_has_password: { Args: { p_email: string }; Returns: boolean }
       generate_hashed_backup_code: {
         Args: { user_id_param: string }

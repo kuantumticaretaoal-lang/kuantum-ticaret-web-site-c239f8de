@@ -10,3 +10,5 @@
 - The global presence hook owns the online-user channel; admin views observe its updates without re-subscribing, and asynchronous setup is cancelled on unmount.
 - Guest support uses server-issued high-entropy credentials stored as private hashes; validate ownership before loading chat context or generating responses, and persist assistant messages server-side.
 - Bun's text lockfile is the authoritative dependency lock; do not retain a stale npm lock that reinstalls vulnerable packages.
+- Customer checkout uses the atomic verified-cart operation; client totals never authorize order writes, so financial snapshots cannot be forged.
+- The administrative advisor uses the server-only AI Gateway SDK and validated user/assistant turns; server instructions and administrator access remain authoritative.

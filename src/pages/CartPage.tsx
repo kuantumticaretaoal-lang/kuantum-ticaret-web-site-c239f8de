@@ -403,78 +403,16 @@ const CartPage = () => {
     }
 
     try {
-      // Calculate final amounts with all discounts in TRY
-      const finalSubtotal = subtotal;
-      const finalTotalDiscount = totalDiscount;
-      const finalTotal = total;
-
-      const { data: order, error: orderError } = await (supabase as any)
-        .from("orders")
-        .insert({
-          user_id: user.id,
-          delivery_type: deliveryType,
-          delivery_address: deliveryType === "home_delivery" ? `${profile.address}, ${profile.district}, ${profile.province}` : null,
-          status: "pending",
-          shipping_fee: shippingCost,
-          subtotal_amount: finalSubtotal,
-          discount_amount: finalTotalDiscount,
-          total_amount: finalTotal,
-          applied_coupon_code: appliedCoupon?.code || null,
-          currency_code: currencyCode,
-          payment_method: paymentMethod,
-          payment_status: paymentMethod === "iban" ? "awaiting_transfer" : "pending",
-          loyalty_points_used: effectiveLoyaltyPoints,
-          loyalty_discount_amount: loyaltyDiscount,
-        })
-        .select()
-        .single();
-
+      // The server calculates and saves all prices and selections atomically.
+      const { data: order, error: orderError } = await (supabase as any).rpc("checkout_verified_cart", {
+        p_delivery_type: deliveryType,
+        p_payment_method: paymentMethod,
+        p_coupon_code: appliedCoupon?.code || null,
+        p_loyalty_points: effectiveLoyaltyPoints,
+        p_currency_code: currencyCode,
+      });
       if (orderError) throw orderError;
-
-      // Server-validated loyalty redemption (RPC prevents overspend / negative balance)
-      if (effectiveLoyaltyPoints > 0) {
-        const { data: redeemResult } = await (supabase as any).rpc("redeem_loyalty_points", {
-          p_points: effectiveLoyaltyPoints,
-          p_order_id: order.id,
-        });
-        if (!redeemResult?.ok) {
-          throw new Error(redeemResult?.error || "Puan kullanılamadı");
-        }
-      }
-
-      const orderItems = cartItems.map((item) => ({
-        order_id: order.id,
-        product_id: item.product_id,
-        quantity: item.quantity,
-        price: getItemPrice(item) + getOrnamentTotal(item), // include ornament extras in saved unit price
-        custom_name: item.custom_name || null,
-        selected_size: item.selected_size || null,
-        custom_photo_url: item.custom_photo_url || null,
-        selected_ornaments: Array.isArray(item.selected_ornaments) ? item.selected_ornaments : [],
-        bracelet_cord_color: item.bracelet_cord_color || null,
-      }));
-
-      const { error: itemsError } = await (supabase as any)
-        .from("order_items")
-        .insert(orderItems);
-
-      if (itemsError) throw itemsError;
-
-      if (appliedCoupon) {
-        await supabase.from("coupon_usages").insert({
-          coupon_id: appliedCoupon.id,
-          user_id: user.id,
-          order_id: order.id,
-        });
-
-        await supabase.rpc("increment_coupon_usage", {
-          p_coupon_id: appliedCoupon.id,
-        });
-      }
-
-      const { error: clearError } = await clearCart();
-
-      if (clearError) throw clearError;
+      window.dispatchEvent(new Event(CART_CHANGED_EVENT));
 
       setAppliedCoupon(null);
       setLoyaltyPointsToUse(0);
