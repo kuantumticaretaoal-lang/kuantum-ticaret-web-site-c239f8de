@@ -1,6 +1,7 @@
 # Kuantum Ticaret: mağaza yenilemesi ve hata giderme planı
 
 ## Doğrulanan mevcut durum
+
 - Gönderdiğiniz görüntüdeki blog hatası doğrulandı: yönetim ekranı `blog_posts` tablosuna yazıyor, ancak bu tablo Lovable Cloud'da bulunmuyor.
 - Zamanlı indirim ekranı `scheduled_discounts` tablosunu kullanıyor; bu tablo da bulunmuyor. Mevcut ödeme işlemi zamanlı indirimleri hesaplamıyor.
 - Ziyaret kaydı mevcut: 1 Kasım 2025'ten beri 6.930 sayfa ziyaret kaydı, bunların 3.674'ü misafir kaydı. Bunlar benzersiz kişi sayısı veya yalnızca yayımlanan site trafiği değildir.
@@ -12,6 +13,7 @@
 - Ana sayfa yorumları sabit örnek metinler; güven şeridinde ödeme seçenekleri ve teslimat süreleriyle ilgili sabit vaatler var.
 
 ## 1. Önce çalışan blog ve yönetim işlemleri
+
 - Blog tablosunu ekranın ihtiyaç duyduğu alanlarla oluştur: başlık, benzersiz bağlantı adı, içerik, özet, kapak görseli, SEO başlığı/açıklaması, etiketler, yayın durumu ve yayın tarihi.
 - Yalnızca yetkili yöneticiler yazı oluşturup düzenleyebilsin; ziyaretçiler yalnızca yayımlanmış yazıları okuyabilsin. Taslaklar gizli kalsın.
 - Blog liste ve detay sayfalarını ekle; ana sayfa ve menüye erişim koy. Yazılara özgü başlık, açıklama, canonical ve sosyal paylaşım bilgileri ekle.
@@ -19,6 +21,7 @@
 - Kaydetme, silme ve yayın durumunu değiştirmede başarısız işlem başarı gibi gösterilmesin; form kapanmasın, girilen içerik kaybolmasın. Uzun mobil formlar ekran içinde kaydırılabilsin.
 
 ## 2. Zamanlı indirimleri uçtan uca çalıştır
+
 - Ürün, kategori veya tüm mağaza hedefli indirimleri başlangıç, bitiş, yüzde ve etkinlik alanlarıyla sakla.
 - Tarih sırasını ve yüzdeyi hem formda hem sunucuda doğrula. Başlangıç/bitişi Türkiye saatiyle açıkça göster; durumları “Planlandı”, “Aktif”, “Bitti”, “Devre dışı” olarak ayır.
 - Fiyat kuralı: aynı anda eşleşen kampanyalar üst üste eklenmesin; ürünün normal fiyatından hesaplanan en avantajlı aktif kampanya ile mevcut indirimli fiyatın düşük olanı kullanılsın. Premium/kupon/puan kuralları korunur.
@@ -27,6 +30,7 @@
 - Siparişin kayıtlı tutarlarını koru: kampanya bitince geçmiş siparişler değişmesin. Ödeme sırasında fiyat değişmişse müşteriye güncel toplamı açıkça göster.
 
 ## 3. Ziyaret ekranını güvenilir hale getir
+
 - Toplamlar ve süreler seçilen tarih aralığının tamamı üzerinden sunucuda hesaplansın; kayıt listesi sayfalansın.
 - Yönetici, misafir ve kayıtlı müşteri ayrımı korunsun. Sayfa görüntülemesi ile tekil ziyaret birbirine karıştırılmasın; mevcut tarihsel kayıtların sınırları açıklansın.
 - Son başarılı ölçüm zamanı, yüklenme hatası ve yeniden deneme görünür olsun. Hata durumunda “ziyaret yok” gösterilmesin.
@@ -35,6 +39,7 @@
 - Sayfa değişimi, giriş/çıkış ve sekmeden ayrılmada yinelenen veya kaybolan kayıtları kontrol et; çerez tercihleriyle ölçüm davranışını uyumlu hale getir. Önizleme ile yayımlanan siteyi yeni kayıtlarda ayır; eski kayıtların kaynağını uydurma.
 
 ## 4. Hepsiburada hissinde, Kuantum kimliğinde yeni arayüz
+
 - Beyaz mağaza yüzeyleri, sıcak turuncu alışveriş vurguları, açık gri zeminler ve daha güçlü fiyat hiyerarşisi kullan. Hepsiburada logosu veya markasına ait görselleri kopyalama.
 - Üst alanı büyük arama kutusu, net kategori erişimi, hesap/favoriler/sepet ve düzenli kampanya şeridiyle yenile. Mobilde arama görünür olsun; simgeler sıkışmasın.
 - Ana sayfayı alışveriş odaklı sırala: ana vitrin → kategori kısayolları → aktif fırsatlar → öne çıkan ürünler → ürün öneri çağrısı → gerçek yorumlar/blog → mevcut sponsor/kargo/iletişim bölümleri.
@@ -43,7 +48,10 @@
 - Sabit örnek yorumları gerçek değerlendirmelerle değiştir; veri yoksa sahte müşteri veya puan üretme. Teslimat, iade ve ödeme vaatlerini mevcut ayar/politikalarla doğrula; doğrulanmayan vaatleri kaldır.
 - Çerez alanı, sohbet, alt menü ve sabit alışveriş kontrolleri telefon ekranında birbirini kapatmasın; uzun adlar ve büyük yazı ayarında taşma olmasın.
 
+**4.5** **Ana** **sayfadaki** **0puan**, **0alışveriş** **vb**. **bilgileri** **gösterme**, **sil**.
+
 ## 5. Derinlikli ve sürekli dönen ürün vitrini
+
 - Gerçek ürün fotoğraflarıyla ortada aktif ürün, arkada solda önceki ve sağda sonraki ürün göster.
 - Aktif ürün 3 saniye sabit dursun; ardından yaklaşık 0,8 saniyelik yumuşak yatay geçişle sıradaki ürün öne gelsin. Döngü son üründen ilkine kesintisiz dönsün.
 - ±1 konumdaki kartlar küçültme, perspektif ve gölgeyle geride görünsün; ±2 ve daha uzak kartlar görünmez ve etkileşimsiz olsun.
@@ -52,12 +60,14 @@
 - Görsel boyutlarını önceden ayır, yalnızca gerekli komşu görselleri hazırla; gereksiz 3B motor yükleme.
 
 ## 6. Her kargo firmasına ayrı fiyat
+
 - Firma düzenleme ekranına TL cinsinden firma ücreti ekle; negatif ve geçersiz tutarları engelle. Ücret belirtilmeyen firmalar mevcut teslimat baz ücretini kullansın; bilinmeyen fiyatları uydurma.
 - Adrese teslimde müşteriye aktif firmaları ve ücretlerini seçtir; yerinden almada firma seçimi isteme. Premium ücretsiz kargo kuralı korunsun.
 - Siparişte firma adı ve o andaki ücret kaydedilsin; sonraki firma fiyat değişikliği geçmiş siparişi değiştirmesin. Yönetici ve müşteri onayında aynı firma/tutar görünsün.
 - Sunucu yalnızca etkin firmayı kabul etsin ve ücreti kayıtlı ayardan hesaplasın; tarayıcıdan gelen fiyatı yetkilendirme için kullanma. Mevcut ek ücret işleyişini koru ve toplamda iki kez kargo ekleme.
 
 ## 7. “Ne olsa alırdınız?” ürün önerileri
+
 - Ana sayfaya teşvik edici kısa metin ve “Ürün Öner” düğmesi ekle: “Bir sonraki ürünümüzü birlikte seçelim. Ne olsa alırdınız?”
 - Giriş zorunlu olmasın. Misafirden görünen ad/kullanıcı adı ve öneri al; kişisel iletişim bilgisi zorunlu isteme.
 - Giriş yapanın sahipliği doğrulanmış oturumdan gelsin; misafirin yazdığı ad “Misafir — beyan edilen ad” olarak işaretlensin. Başka hesap adına öneri gönderilemesin.
@@ -66,6 +76,7 @@
 - Öneri kaydı yönetimde saklansın; proje sahibinin Lovable giriş adresine bildirim e-postası da bağlansın. E-posta gönderilemese bile öneri kaybolmasın ve tekrar gönderim ikinci kayıt/e-posta oluşturmasın.
 
 ## 8. Hata taraması ve kabul kontrolleri
+
 - Tüm mevcut sayfaları ve yönetim sekmelerini yüklenme, boş durum, yetki, kaydetme/silme, uzun içerik ve mobil taşma açısından tara; bulunan sorunları aynı kapsamda gider.
 - Blog: taslak oluştur/düzenle/yayımla; misafirin taslağı okuyamadığını ve yetkisiz kişinin yazamadığını doğrula.
 - İndirim: başlangıç öncesi, tam başlangıç, bitiş anı, çakışma, kategori ve tüm ürün hedeflerini küçük kalıcı testlerle doğrula; sepet ve gerçek ödeme sonucu eşleşsin.
@@ -76,6 +87,7 @@
 - Test için oluşturulan kayıtları yalnızca kendi kimlikleriyle temizle. Son değişikliklerden sonra derleme ve ilgili testler temiz geçmeden tamamlandı deme; erişilemeyen kontrolleri açıkça belirt.
 
 ## Teknik uygulama
+
 - React/Vite ve mevcut yönlendirme yapısını koru; değişen veri okumaları/yazmaları TanStack Query ile yüklenme, hata ve yenileme yönetimi kullansın.
 - Lovable Cloud şema değişiklikleri: `blog_posts`, `scheduled_discounts`, `product_suggestions`; `shipping_companies` üzerinde ücret; sipariş üzerinde firma referansı/ad anlık kaydı. Ziyaret kaynağı ayrımı için yalnızca gereken alanı ekle.
 - Mevcut ödeme fonksiyonunu geriye uyumlu şekilde genişlet; kargo firma seçimi ve zamanlı fiyatları sunucuda doğrula. Eski ödeme çağrıları geçiş boyunca çalışmaya devam etsin.
@@ -85,4 +97,5 @@
 - Yeni görünüm renkleri merkezi anlamsal tasarım değişkenleriyle yönetilsin; engellenmiş tarayıcı depolama desteği ve global hata sınırları korunmalı.
 
 ## Kapsam sınırı
+
 Bu plan yeni bir pazaryeri/satıcı sistemi veya kartlı ödeme sağlayıcısı eklemiyor. “Tüm hataları giderme” mevcut sayfa ve yönetim akışlarının kontrol edilmesi anlamındadır; hiç hata kalmayacağına veya ziyaretçi sayısının otomatik artacağına garanti verilmez. Bu turda uygulama dosyaları veya canlı veriler değiştirilmez; onaydan sonra yukarıdaki işler tek uygulama akışında yapılır.
