@@ -9,3 +9,4 @@
 - Use formula-neutralizing CSV cells for every untrusted administrative export to keep downloaded spreadsheets inert.
 - The global presence hook owns the online-user channel; admin views observe its updates without re-subscribing, and asynchronous setup is cancelled on unmount.
 - Guest support uses server-issued high-entropy credentials stored as private hashes; validate ownership before loading chat context or generating responses, and persist assistant messages server-side.
+- Bun's text lockfile is the authoritative dependency lock; do not retain a stale npm lock that reinstalls vulnerable packages.
