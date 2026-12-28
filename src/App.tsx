@@ -1,3 +1,4 @@
+import { usePriceBoundaries } from "@/hooks/use-price-boundaries";
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -18,6 +19,7 @@ import { MobileBottomNav } from "./components/MobileBottomNav";
 import ExitIntentPopup from "./components/ExitIntentPopup";
 import RouteProgressBar from "./components/RouteProgressBar";
 
+const BlogPage = lazy(() => import("./pages/BlogPage"));
 const Products = lazy(() => import("./pages/Products"));
 const FAQPage = lazy(() => import("./pages/FAQPage"));
 const PoliciesPage = lazy(() => import("./pages/PoliciesPage"));
@@ -53,6 +55,7 @@ const ScrollToTop = () => {
 
 const AppContent = () => {
   useOnlinePresence();
+  usePriceBoundaries();
   
   return (
     <>
@@ -75,6 +78,8 @@ const AppContent = () => {
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/index" element={<Navigate to="/" replace />} />
+          <Route path="/blog" element={<BlogPage />} />
+          <Route path="/blog/:slug" element={<BlogPage />} />
           <Route path="/products" element={<Products />} />
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/cart" element={<CartPage />} />

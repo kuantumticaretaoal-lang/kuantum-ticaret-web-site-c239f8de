@@ -1,3 +1,4 @@
+import { hydratePrices, PRICES_CHANGED } from "@/lib/store-prices";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,7 +47,7 @@ const FavoritesPage = () => {
         `)
         .in("id", favorites);
 
-      if (data) setProducts(data);
+      if (data) setProducts(await hydratePrices(data));
       setLoading(false);
     };
 

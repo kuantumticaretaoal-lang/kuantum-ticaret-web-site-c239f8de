@@ -1,3 +1,4 @@
+import { PRICES_CHANGED } from "@/lib/store-prices";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -62,6 +63,8 @@ const CartPage = () => {
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
+  const [carriers, setCarriers] = useState<any[]>([]);
+  const [carrierId, setCarrierId] = useState<string>("__default__");
   const [shippingSettings, setShippingSettings] = useState<ShippingSetting[]>([]);
   const [premiumBenefits, setPremiumBenefits] = useState<PremiumBenefits>({
     isPremium: false,
@@ -77,6 +80,8 @@ const CartPage = () => {
     loadOrders();
     loadPremiumStatus();
     loadShippingSettings();
+    supabase.from("shipping_companies").select("*").eq("is_active", true).order("sort_order").then(({data})=>setCarriers(data || []));
+    window.addEventListener(PRICES_CHANGED, loadCart);
     loadIbanSettings();
     loadLoyaltyBalance();
     window.addEventListener(CART_CHANGED_EVENT, loadCart);
@@ -103,6 +108,7 @@ const CartPage = () => {
 
     return () => {
       window.removeEventListener(CART_CHANGED_EVENT, loadCart);
+      window.removeEventListener(PRICES_CHANGED, loadCart);
       supabase.removeChannel(channel);
     };
   }, []);
@@ -244,7 +250,7 @@ const CartPage = () => {
 
   // Use discounted price if available
   const getItemPrice = (item: any) => {
-    return item.products.discounted_price 
+    return item.products.discounted_price != null 
       ? parseFloat(item.products.discounted_price) 
       : parseFloat(item.products.price);
   };
@@ -290,6 +296,7 @@ const CartPage = () => {
     const setting = shippingSettings.find(s => s.delivery_type === deliveryType);
     if (!setting) return 0;
     
+    if (deliveryType === "home_delivery" && carrierId !== "__default__") return Number(carriers.find(c => c.id === carrierId)?.shipping_fee ?? setting.base_fee);
     return setting.base_fee;
   };
 
@@ -404,7 +411,8 @@ const CartPage = () => {
 
     try {
       // The server calculates and saves all prices and selections atomically.
-      const { data: order, error: orderError } = await (supabase as any).rpc("checkout_verified_cart", {
+      const { data: order, error: orderError } = await (supabase as any).rpc("checkout_store_cart", {
+        p_shipping_company_id: deliveryType === "home_delivery" && carrierId !== "__default__" ? carrierId : null,
         p_delivery_type: deliveryType,
         p_payment_method: paymentMethod,
         p_coupon_code: appliedCoupon?.code || null,
@@ -412,6 +420,7 @@ const CartPage = () => {
         p_currency_code: currencyCode,
       });
       if (orderError) throw orderError;
+      if (Math.abs(Number(order.total_amount) - total) > 0.01) toast({title:"Güncel fiyat uygulandı",description:`Sipariş toplamı: ${formatPrice(Number(order.total_amount))}`});
       window.dispatchEvent(new Event(CART_CHANGED_EVENT));
 
       setAppliedCoupon(null);
@@ -649,6 +658,7 @@ const CartPage = () => {
                             <SelectItem value="pickup">{t("cart.pickup", "Yerinden Alma")}</SelectItem>
                           </SelectContent>
                         </Select>
+                        {deliveryType === "home_delivery" && <div className="space-y-2"><Label htmlFor="carrier">Kargo Firması</Label><Select value={carrierId} onValueChange={setCarrierId}><SelectTrigger id="carrier"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__default__">Standart gönderim</SelectItem>{carriers.map(c=><SelectItem key={c.id} value={c.id}>{c.name} — {formatPrice(premiumBenefits.freeShipping ? 0 : Number(c.shipping_fee ?? shippingSettings.find(s=>s.delivery_type==="home_delivery")?.base_fee ?? 0))}</SelectItem>)}</SelectContent></Select></div>}
                         {deliveryType === "home_delivery" && (
                           <p className="text-xs text-muted-foreground mt-2">
                             {t("cart.delivery_note", "Not: Adrese teslim her bölgede mevcut olmayabilir ve ek ücret talep edilebilir.")}
@@ -863,6 +873,7 @@ const CartPage = () => {
                           <TableRow key={order.id}>
                             <TableCell className="font-mono text-sm">
                               {order.order_code || `#${order.id.slice(0, 8)}`}
+                              {order.shipping_company_name && <div className="text-xs text-muted-foreground">{order.shipping_company_name}</div>}
                             </TableCell>
                             <TableCell>
                               {new Date(order.created_at).toLocaleDateString("tr-TR")}

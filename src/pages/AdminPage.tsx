@@ -1,3 +1,4 @@
+import { AdminProductSuggestions } from "@/components/admin/AdminProductSuggestions";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,6 +87,7 @@ type AdminTabKey =
   | "return-requests"
   | "abandoned-carts"
   | "product-performance"
+  | "product-suggestions"
   | "blog"
   | "scheduled-discounts"
   | "product-ornaments"
@@ -139,6 +141,7 @@ const ADMIN_TABS: TabConfig[] = [
   { key: "return-requests", label: "İade Talepleri", Component: AdminReturnRequests },
   { key: "abandoned-carts", label: "Terk Edilmiş Sepetler", Component: AdminAbandonedCarts },
   { key: "product-performance", label: "Ürün Performansı", Component: AdminProductPerformance },
+  { key: "product-suggestions", label: "Ürün Önerileri", Component: AdminProductSuggestions },
   { key: "blog", label: "Blog", Component: AdminBlog },
   { key: "scheduled-discounts", label: "Zamanlı İndirimler", Component: AdminScheduledDiscounts },
   { key: "product-ornaments", label: "Ürün Süsleri", Component: AdminProductOrnaments },

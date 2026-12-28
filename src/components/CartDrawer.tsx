@@ -1,3 +1,4 @@
+import { PRICES_CHANGED } from "@/lib/store-prices";
 import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
     if (!open) return;
     load();
     window.addEventListener(CART_CHANGED_EVENT, load);
+    window.addEventListener(PRICES_CHANGED, load);
     const ch = supabase
       .channel("cart-drawer-changes")
       .on("postgres_changes", { event: "*", schema: "public", table: "cart" }, async (payload) => {
@@ -40,7 +42,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
             (!user && (n?.session_id === sid || o?.session_id === sid))) load();
       })
       .subscribe();
-    return () => { window.removeEventListener(CART_CHANGED_EVENT, load); supabase.removeChannel(ch); };
+    return () => { window.removeEventListener(PRICES_CHANGED, load); window.removeEventListener(CART_CHANGED_EVENT, load); supabase.removeChannel(ch); };
   }, [open]);
 
   const subtotal = items.reduce((s, it) => {

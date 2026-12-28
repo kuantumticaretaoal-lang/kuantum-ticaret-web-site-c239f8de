@@ -36,6 +36,20 @@
       "when": 1798346620859,
       "tag": "0004_selected_account_checkout_and_storage_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798471020268,
+      "tag": "0005_store_blog_discounts_shipping_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798471040240,
+      "tag": "0006_verified_storefront_checkout",
+      "breakpoints": true
     }
   ]
 }

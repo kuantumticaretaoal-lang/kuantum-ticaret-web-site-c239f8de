@@ -243,6 +243,55 @@ export type Database = {
           },
         ]
       }
+      blog_posts: {
+        Row: {
+          content: string
+          cover_image_url: string
+          created_at: string
+          excerpt: string
+          id: string
+          is_published: boolean
+          meta_description: string
+          meta_title: string
+          published_at: string | null
+          slug: string
+          tags: string[]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          cover_image_url?: string
+          created_at?: string
+          excerpt?: string
+          id?: string
+          is_published?: boolean
+          meta_description?: string
+          meta_title?: string
+          published_at?: string | null
+          slug: string
+          tags?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          cover_image_url?: string
+          created_at?: string
+          excerpt?: string
+          id?: string
+          is_published?: boolean
+          meta_description?: string
+          meta_title?: string
+          published_at?: string | null
+          slug?: string
+          tags?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       campaign_banners: {
         Row: {
           background_color: string | null
@@ -1201,6 +1250,8 @@ export type Database = {
           preparation_unit: string | null
           rejection_reason: string | null
           returned_at: string | null
+          shipping_company_id: string | null
+          shipping_company_name: string | null
           shipping_fee: number | null
           status: Database["public"]["Enums"]["order_status"]
           subtotal_amount: number
@@ -1234,6 +1285,8 @@ export type Database = {
           preparation_unit?: string | null
           rejection_reason?: string | null
           returned_at?: string | null
+          shipping_company_id?: string | null
+          shipping_company_name?: string | null
           shipping_fee?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_amount?: number
@@ -1266,6 +1319,8 @@ export type Database = {
           preparation_unit?: string | null
           rejection_reason?: string | null
           returned_at?: string | null
+          shipping_company_id?: string | null
+          shipping_company_name?: string | null
           shipping_fee?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_amount?: number
@@ -1274,7 +1329,15 @@ export type Database = {
           updated_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_shipping_company_id_fkey"
+            columns: ["shipping_company_id"]
+            isOneToOne: false
+            referencedRelation: "shipping_companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       premium_benefits: {
         Row: {
@@ -1753,6 +1816,37 @@ export type Database = {
           },
         ]
       }
+      product_suggestions: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          request_id: string
+          status: string
+          suggestion: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          id?: string
+          request_id: string
+          status?: string
+          suggestion: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          request_id?: string
+          status?: string
+          suggestion?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       product_translations: {
         Row: {
           created_at: string | null
@@ -2042,6 +2136,55 @@ export type Database = {
           },
         ]
       }
+      scheduled_discounts: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          discount_percent: number
+          ends_at: string
+          id: string
+          is_active: boolean
+          product_id: string | null
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          discount_percent: number
+          ends_at: string
+          id?: string
+          is_active?: boolean
+          product_id?: string | null
+          starts_at: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          discount_percent?: number
+          ends_at?: string
+          id?: string
+          is_active?: boolean
+          product_id?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_discounts_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_discounts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       search_history: {
         Row: {
           created_at: string | null
@@ -2127,6 +2270,7 @@ export type Database = {
           is_active: boolean | null
           logo_url: string | null
           name: string
+          shipping_fee: number | null
           sort_order: number | null
           tracking_url: string | null
           updated_at: string | null
@@ -2139,6 +2283,7 @@ export type Database = {
           is_active?: boolean | null
           logo_url?: string | null
           name: string
+          shipping_fee?: number | null
           sort_order?: number | null
           tracking_url?: string | null
           updated_at?: string | null
@@ -2150,6 +2295,7 @@ export type Database = {
           is_active?: boolean | null
           logo_url?: string | null
           name?: string
+          shipping_fee?: number | null
           sort_order?: number | null
           tracking_url?: string | null
           updated_at?: string | null
@@ -2624,6 +2770,7 @@ export type Database = {
           id: string
           left_at: string | null
           page_path: string
+          source: string
           user_id: string | null
           visited_at: string | null
         }
@@ -2633,6 +2780,7 @@ export type Database = {
           id?: string
           left_at?: string | null
           page_path: string
+          source?: string
           user_id?: string | null
           visited_at?: string | null
         }
@@ -2641,6 +2789,7 @@ export type Database = {
           id?: string
           left_at?: string | null
           page_path?: string
+          source?: string
           user_id?: string | null
           visited_at?: string | null
         }
@@ -2725,6 +2874,17 @@ export type Database = {
         Args: { p_guest_token?: string; p_thread_id: string }
         Returns: boolean
       }
+      checkout_store_cart: {
+        Args: {
+          p_coupon_code?: string
+          p_currency_code?: string
+          p_delivery_type: string
+          p_loyalty_points?: number
+          p_payment_method: string
+          p_shipping_company_id?: string
+        }
+        Returns: Json
+      }
       checkout_verified_cart: {
         Args: {
           p_coupon_code?: string
@@ -2734,6 +2894,10 @@ export type Database = {
           p_payment_method: string
         }
         Returns: Json
+      }
+      effective_product_price: {
+        Args: { p_at?: string; p_product_id: string }
+        Returns: number
       }
       email_has_password: { Args: { p_email: string }; Returns: boolean }
       generate_hashed_backup_code: {
@@ -2766,6 +2930,13 @@ export type Database = {
       is_premium_user: { Args: { p_user_id: string }; Returns: boolean }
       lookup_referral_owner: { Args: { p_code: string }; Returns: string }
       open_support_thread: { Args: { p_device_id: string }; Returns: Json }
+      product_prices: {
+        Args: { p_ids: string[] }
+        Returns: {
+          effective_price: number
+          id: string
+        }[]
+      }
       read_support_messages: {
         Args: { p_guest_token?: string; p_thread_id: string }
         Returns: {
@@ -2800,6 +2971,10 @@ export type Database = {
       verify_backup_code: {
         Args: { plain_code: string; user_id_param: string }
         Returns: boolean
+      }
+      visitor_summary: {
+        Args: { p_from: string; p_source?: string; p_to: string }
+        Returns: Json
       }
     }
     Enums: {

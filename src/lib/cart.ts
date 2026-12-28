@@ -1,3 +1,4 @@
+import { hydratePrices } from "@/lib/store-prices";
 import { browserStorage } from "@/lib/browser-storage";
 import { supabase } from "@/integrations/supabase/client";
 import { readStoredArray } from "@/lib/browser-storage";
@@ -154,7 +155,8 @@ export const getCartItems = async () => {
     if (!items.length) return [];
     const { data } = await supabase.from("products").select("id, title, price, discounted_price, product_images(image_url)")
       .in("id", items.map(item => item.product_id));
-    return items.map(item => ({ ...item, user_id: null, session_id: null, products: data?.find(p => p.id === item.product_id) }))
+    const priced = await hydratePrices(data || []);
+    return items.map(item => ({ ...item, user_id: null, session_id: null, products: priced.find(p => p.id === item.product_id) }))
       .filter(item => item.products);
   }
   await mergeGuestCart();
@@ -175,7 +177,9 @@ export const getCartItems = async () => {
     `)
     .eq("user_id", user.id);
 
-  return data || [];
+  const rows = data || [];
+  const priced = await hydratePrices(rows.map((r: any) => r.products).filter(Boolean));
+  return rows.map((r: any) => ({...r, products: priced.find(p => p.id === r.product_id)}));
 };
 
 export const updateCartQuantity = async (cartId: string, quantity: number) => {

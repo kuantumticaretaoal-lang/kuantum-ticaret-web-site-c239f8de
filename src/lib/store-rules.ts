@@ -1,0 +1,4 @@
+export function blogSlug(title: string) { return title.toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+export function discountState(d: {is_active:boolean;starts_at:string;ends_at:string}, now=Date.now()) { return !d.is_active ? 'Devre dışı' : now<Date.parse(d.starts_at) ? 'Planlandı' : now>=Date.parse(d.ends_at) ? 'Bitti' : 'Aktif'; }
+export function validDiscount(percent:number,start:string,end:string) { return Number.isFinite(percent)&&percent>0&&percent<=100&&Number.isFinite(Date.parse(start))&&Date.parse(end)>Date.parse(start); }
+export function effectivePrice(price:number,manual:number|null,percent:number) {return Math.round(Math.min(manual??price,price*(1-percent/100))*100)/100;}

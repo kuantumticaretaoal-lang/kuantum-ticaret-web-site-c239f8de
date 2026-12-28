@@ -18,6 +18,7 @@ interface ShippingCompany {
   tracking_url: string | null;
   is_active: boolean;
   sort_order: number;
+  shipping_fee: number | null;
 }
 
 const AdminShippingCompanies = () => {
@@ -27,6 +28,7 @@ const AdminShippingCompanies = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ShippingCompany | null>(null);
   const [formData, setFormData] = useState({
+    shipping_fee: "",
     name: "",
     logo_url: "",
     description: "",
@@ -106,7 +108,9 @@ const AdminShippingCompanies = () => {
       }
     }
 
+    if (formData.shipping_fee !== "" && (!Number.isFinite(Number(formData.shipping_fee)) || Number(formData.shipping_fee)<0)) { toast({variant:"destructive",title:"Geçerli bir kargo ücreti girin"}); return; }
     const payload = {
+      shipping_fee: formData.shipping_fee === "" ? null : Number(formData.shipping_fee),
       name: formData.name,
       logo_url: logoUrl || null,
       description: formData.description || null,
@@ -164,6 +168,7 @@ const AdminShippingCompanies = () => {
   const handleEdit = (company: ShippingCompany) => {
     setEditing(company);
     setFormData({
+      shipping_fee: company.shipping_fee == null ? "" : String(company.shipping_fee),
       name: company.name,
       logo_url: company.logo_url || "",
       description: company.description || "",
@@ -178,7 +183,8 @@ const AdminShippingCompanies = () => {
   const resetForm = () => {
     setEditing(null);
     setFormData({
-      name: "",
+      shipping_fee: "",
+    name: "",
       logo_url: "",
       description: "",
       tracking_url: "",
@@ -264,6 +270,7 @@ const AdminShippingCompanies = () => {
                 />
               </div>
 
+              <div className="space-y-2"><Label htmlFor="company-fee">Kargo Ücreti (₺)</Label><Input id="company-fee" type="number" min="0" step="0.01" placeholder="Boşsa standart ücret" value={formData.shipping_fee} onChange={e=>setFormData({...formData,shipping_fee:e.target.value})}/><p className="text-xs text-muted-foreground">Boş bırakılırsa adrese teslim baz ücreti kullanılır.</p></div>
               <div className="space-y-2">
                 <Label>Sıralama</Label>
                 <Input
@@ -320,7 +327,7 @@ const AdminShippingCompanies = () => {
                       />
                     )}
                     <div>
-                      <h3 className="font-semibold">{company.name}</h3>
+                      <h3 className="font-semibold">{company.name}</h3><p className="text-sm text-primary">{company.shipping_fee == null ? "Standart ücret" : `₺${company.shipping_fee.toLocaleString("tr-TR")}`}</p>
                       {company.description && (
                         <p className="text-sm text-muted-foreground line-clamp-1">
                           {company.description}

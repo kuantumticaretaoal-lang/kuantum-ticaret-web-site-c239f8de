@@ -1,3 +1,4 @@
+import { hydratePrices, PRICES_CHANGED } from "@/lib/store-prices";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -129,6 +130,8 @@ const Products = () => {
     } catch {}
   }, [sortBy, filterPromotion, filterCategory, showOnlyInStock, priceRange, priceSlider]);
 
+  useEffect(() => { const refresh = () => { void loadProducts(); }; window.addEventListener(PRICES_CHANGED, refresh); return () => window.removeEventListener(PRICES_CHANGED, refresh); }, []);
+
   const loadProducts = async () => {
     try {
       setLoading(true);
@@ -154,8 +157,9 @@ const Products = () => {
         `)
         .order("created_at", { ascending: false });
       if (data) {
-        setProducts(data);
-        const prices = data.map((p: any) => parseFloat(p.discounted_price || p.price));
+        const priced = await hydratePrices(data);
+        setProducts(priced);
+        const prices = priced.map((p: any) => parseFloat(p.discounted_price ?? p.price));
         const mp = Math.max(...prices, 100);
         setMaxProductPrice(Math.ceil(mp / 100) * 100);
         setPriceSlider([0, Math.ceil(mp / 100) * 100]);
@@ -283,7 +287,7 @@ const Products = () => {
     const productCategoryIds = p.product_categories?.map((pc: any) => pc.category_id) || [];
     const matchesCategory = filterCategory === "all" || productCategoryIds.includes(filterCategory);
     
-    const effectivePrice = parseFloat(p.discounted_price || p.price);
+    const effectivePrice = parseFloat(p.discounted_price ?? p.price);
     const matchesPrice = effectivePrice >= priceSlider[0] && effectivePrice <= priceSlider[1];
     
     if (filterPromotion === "all") return matchesQuery && matchesStock && matchesCategory && matchesPrice;
@@ -676,7 +680,7 @@ const Products = () => {
                   <CardTitle className="text-lg">{getProductTitle(product)}</CardTitle>
                     <div className="flex items-center justify-between">
                     <div>
-                      {product.discounted_price ? (
+                      {product.discounted_price != null ? (
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm line-through text-muted-foreground">{formatPrice(parseFloat(product.price))}</span>
                           <span className="text-2xl font-bold text-green-600">{formatPrice(parseFloat(product.discounted_price))}</span>

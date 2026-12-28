@@ -1,3 +1,4 @@
+import { hydratePrices, PRICES_CHANGED } from "@/lib/store-prices";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,6 +90,8 @@ const ProductDetail = () => {
     setUser(user);
   };
 
+  useEffect(() => { const refresh = () => { void loadProduct(); }; window.addEventListener(PRICES_CHANGED, refresh); return () => window.removeEventListener(PRICES_CHANGED, refresh); }, [id]);
+
   const loadProduct = async () => {
     const { data } = await (supabase as any)
       .from("products")
@@ -103,7 +106,8 @@ const ProductDetail = () => {
       .single();
     
     if (data) {
-      setProduct(data);
+      const [priced] = await hydratePrices([data]);
+      setProduct(priced);
       // Track recently viewed
       addToRecentlyViewed({
         id: data.id,
@@ -523,7 +527,7 @@ const ProductDetail = () => {
               )}
 
               <div className="text-4xl font-bold text-primary mb-4">
-                {product.discounted_price ? (
+                {product.discounted_price != null ? (
                   <div className="flex items-center gap-3">
                     <span className="line-through text-2xl text-muted-foreground">{formatPrice(parseFloat(product.price))}</span>
                     <span>{formatPrice(parseFloat(product.discounted_price))}</span>
