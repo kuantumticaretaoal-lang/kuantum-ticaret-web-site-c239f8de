@@ -1,69 +1,21 @@
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-
-export function useVisitorAnalytics() {
-  const location = useLocation();
-  const visitIdRef = useRef<string | null>(null);
-  const startRef = useRef<number>(Date.now());
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const finalizePrevious = async () => {
-      if (!visitIdRef.current) return;
-      const duration = Math.max(0, Math.round((Date.now() - startRef.current) / 1000));
-      try {
-        // Only authenticated users can update their own rows (enforced server-side by RLS + trigger).
-        await (supabase as any)
-          .from("visitor_analytics")
-          .update({ left_at: new Date().toISOString(), duration })
-          .eq("id", visitIdRef.current);
-      } catch {
-        // ignore
-      } finally {
-        visitIdRef.current = null;
-      }
-    };
-
-    const startNew = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      startRef.current = Date.now();
-
-      if (user) {
-        const { data, error } = await (supabase as any)
-          .from("visitor_analytics")
-          .insert({ page_path: location.pathname, user_id: user.id })
-          .select("id")
-          .single();
-        if (!cancelled && !error && data?.id) {
-          visitIdRef.current = data.id as string;
-        }
-      } else {
-        // Anonymous visits: insert only (immutable, no duration/left_at tracking)
-        await (supabase as any)
-          .from("visitor_analytics")
-          .insert({ page_path: location.pathname, user_id: null }, { returning: "minimal" });
-      }
-    };
-
-    finalizePrevious().finally(startNew);
-
-    const handleBeforeUnload = () => {
-      if (!visitIdRef.current) return;
-      const duration = Math.max(0, Math.round((Date.now() - startRef.current) / 1000));
-      (supabase as any)
-        .from("visitor_analytics")
-        .update({ left_at: new Date().toISOString(), duration })
-        .eq("id", visitIdRef.current);
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-      finalizePrevious();
-    };
-  }, [location.pathname]);
+import {useEffect} from 'react';
+import {useLocation} from 'react-router-dom';
+import {supabase} from '@/integrations/supabase/client';
+import {canTrack,onConsentChange} from '@/lib/consent';
+export function useVisitorAnalytics(){
+ const {pathname}=useLocation();
+ useEffect(()=>{
+  let disposed=false,started=false,id:string|null=null;let start=Date.now();
+  const finish=()=>{const visit=id;id=null;if(visit)void supabase.from('visitor_analytics').update({left_at:new Date().toISOString(),duration:Math.min(21600,Math.round((Date.now()-start)/1000))}).eq('id',visit);};
+  const begin=async()=>{
+   if(disposed||started||!await canTrack('analytics'))return;
+   started=true;const {data:{user}}=await supabase.auth.getUser();if(disposed)return;start=Date.now();
+   const host=location.hostname;const source=host==='kuantum-ticaret-web-site.lovable.app'?'published':'preview';
+   if(user){const {data,error}=await supabase.from('visitor_analytics').insert({page_path:pathname,user_id:user.id,source}).select('id').single();if(!error&&data){id=data.id;if(disposed)finish();}}
+   else await supabase.from('visitor_analytics').insert({page_path:pathname,user_id:null,source});
+  };
+  void begin();const consent=onConsentChange(()=>{void begin();});const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{setTimeout(()=>{if(!disposed){finish();started=false;void begin();}},0);});
+  window.addEventListener('pagehide',finish);
+  return()=>{disposed=true;finish();consent();subscription.unsubscribe();window.removeEventListener('pagehide',finish);};
+ },[pathname]);
 }

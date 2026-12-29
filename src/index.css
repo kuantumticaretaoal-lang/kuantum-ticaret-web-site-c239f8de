@@ -17,9 +17,9 @@ All colors MUST be HSL.
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    --primary: 160 60% 45%;
+    --primary: 24 96% 42%;
     --primary-foreground: 0 0% 100%;
-    --primary-glow: 160 60% 55%;
+    --primary-glow: 28 96% 52%;
 
     --secondary: 210 90% 40%;
     --secondary-foreground: 0 0% 100%;
@@ -27,7 +27,7 @@ All colors MUST be HSL.
     --muted: 210 40% 96%;
     --muted-foreground: 215 16% 47%;
 
-    --accent: 158 64% 52%;
+    --accent: 24 96% 42%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84% 60%;
@@ -88,9 +88,9 @@ All colors MUST be HSL.
     --popover: 222 47% 11%;
     --popover-foreground: 210 40% 96%;
 
-    --primary: 160 60% 45%;
+    --primary: 24 96% 42%;
     --primary-foreground: 0 0% 100%;
-    --primary-glow: 160 60% 55%;
+    --primary-glow: 28 96% 52%;
 
     --secondary: 210 90% 40%;
     --secondary-foreground: 0 0% 100%;
@@ -191,4 +191,9 @@ All colors MUST be HSL.
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+@layer components {
+ .store-hero { background: radial-gradient(ellipse at 80% 10%,hsl(var(--primary) / .3),transparent 65%),hsl(222 40% 15%); color:hsl(var(--primary-foreground)); }
+ .vitrine-control { @apply h-10 w-10 rounded-full border border-primary-foreground/40 flex items-center justify-center hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring; }
 }

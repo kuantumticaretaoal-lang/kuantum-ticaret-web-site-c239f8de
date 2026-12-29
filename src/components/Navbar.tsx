@@ -137,9 +137,9 @@ const Navbar = () => {
   };
 
   return (
-    <nav className={`bg-gradient-to-r from-primary via-primary-glow to-secondary text-white sticky top-0 z-50 transition-all duration-300 ${scrolled ? "py-2 shadow-2xl backdrop-blur supports-[backdrop-filter]:bg-primary/85" : "py-4 shadow-lg"}`}>
+    <nav className={`bg-card text-card-foreground border-b border-border sticky top-0 z-50 transition-all duration-300 ${scrolled ? "py-2 shadow-2xl backdrop-blur supports-[backdrop-filter]:bg-card/95" : "py-4 shadow-lg"}`}>
       <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 md:gap-4">
           <NavbarMobileMenu
             user={user}
             isAdmin={isAdmin}
@@ -154,12 +154,12 @@ const Navbar = () => {
             <span className="font-bold text-lg hidden sm:block">KUANTUM TİCARET</span>
           </Link>
 
-          <div className="flex-1 max-w-md mx-4 hidden md:block">
+          <div className="order-last w-full md:order-none md:w-auto md:flex-1 md:max-w-xl md:mx-4">
             <div className="relative">
               <Input
                 id="navbar-search-input"
                 placeholder={t("common.search", "Ürün ara...")}
-                className="bg-white/90 text-foreground border-0 pr-10"
+                className="bg-muted/50 text-foreground border-border pr-10 h-11"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     const q = (e.target as HTMLInputElement).value.trim();
@@ -168,6 +168,7 @@ const Navbar = () => {
                 }}
               />
               <Search
+                role="button" tabIndex={0} aria-label="Ara" onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){const input=document.getElementById("navbar-search-input") as HTMLInputElement; navigate(input?.value.trim()?`/products?query=${encodeURIComponent(input.value.trim())}`:"/products");}}}
                 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
                 onClick={() => {
                   const input = document.getElementById('navbar-search-input') as HTMLInputElement;
@@ -181,10 +182,10 @@ const Navbar = () => {
           <div className="flex items-center gap-2 lg:gap-4">
             <NavbarDesktopLinks t={t} />
             <ThemeToggle />
-            <Button variant="ghost" size="icon" aria-label={t("nav.favorites", "Favorilerim")} className="relative text-white hover:text-white hover:bg-white/20" onClick={() => navigate("/favorites")}>
+            <Button variant="ghost" size="icon" aria-label={t("nav.favorites", "Favorilerim")} className="relative text-foreground hover:text-primary hover:bg-muted" onClick={() => navigate("/favorites")}>
               <Heart className="h-5 w-5" />
             </Button>
-            <Button variant="ghost" size="icon" aria-label={t("nav.cart", "Sepet")} className="relative text-white hover:text-white hover:bg-white/20 transition-transform hover:scale-110" onClick={() => setCartOpen(true)}>
+            <Button variant="ghost" size="icon" aria-label={t("nav.cart", "Sepet")} className="relative text-foreground hover:text-primary hover:bg-muted transition-transform hover:scale-110" onClick={() => setCartOpen(true)}>
               <ShoppingCart className="h-5 w-5" />
               {cartCount > 0 && (
                 <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-secondary animate-scale-in">
@@ -192,7 +193,7 @@ const Navbar = () => {
                 </Badge>
               )}
             </Button>
-            <Button variant="ghost" size="icon" aria-label={t("nav.notifications", "Bildirimler")} className="relative text-white hover:text-white hover:bg-white/20" onClick={() => navigate("/notifications")}>
+            <Button variant="ghost" size="icon" aria-label={t("nav.notifications", "Bildirimler")} className="relative text-foreground hover:text-primary hover:bg-muted" onClick={() => navigate("/notifications")}>
               <Bell className="h-5 w-5" />
               {unreadCount > 0 && (
                 <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-secondary">

@@ -4,22 +4,22 @@ const BADGES = [
   {
     icon: ShieldCheck,
     title: "Güvenli Alışveriş",
-    desc: "SSL sertifikası ile korunan ödeme",
+    desc: "Hesabınıza ait siparişler",
   },
   {
     icon: RefreshCw,
-    title: "14 Gün İade",
-    desc: "Standart ürünlerde koşulsuz iade",
+    title: "İade Koşulları",
+    desc: "Politikalardan inceleyin",
   },
   {
     icon: Truck,
     title: "Hızlı Kargo",
-    desc: "1-2 iş gününde kargoda",
+    desc: "Firmanızı sepetinizde seçin",
   },
   {
     icon: Lock,
-    title: "KVKK Uyumlu",
-    desc: "Verileriniz güvende",
+    title: "Gizlilik Tercihleri",
+    desc: "Tercihlerinizi yönetin",
   },
   {
     icon: Award,
@@ -28,8 +28,8 @@ const BADGES = [
   },
   {
     icon: Headphones,
-    title: "7/24 Destek",
-    desc: "Canlı destek her an yanınızda",
+    title: "Canlı Destek",
+    desc: "Sorularınızı bize iletin",
   },
 ];
 

@@ -1,3 +1,4 @@
+import { saveChoices } from "@/lib/consent";
 import { browserStorage } from "@/lib/browser-storage";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -94,6 +95,7 @@ export const CookieConsent = () => {
       accepted: true,
     }));
     await supabase.from('cookie_consents').insert(consents);
+    saveChoices({analytics:"granted"});
     persistLocal();
     setIsOpen(false);
   };
@@ -108,6 +110,7 @@ export const CookieConsent = () => {
       accepted: cat.is_required,
     }));
     await supabase.from('cookie_consents').insert(consents);
+    saveChoices({analytics:"denied"});
     persistLocal();
     setIsOpen(false);
   };
@@ -122,6 +125,8 @@ export const CookieConsent = () => {
       accepted: selectedCategories.has(cat.id),
     }));
     await supabase.from('cookie_consents').insert(consents);
+    const analyticsAccepted = categories.some(cat=>!cat.is_required && selectedCategories.has(cat.id) && /anal|istat|perform|ziyaret/i.test(cat.name));
+    saveChoices({analytics:analyticsAccepted?"granted":"denied"});
     persistLocal();
     setIsOpen(false);
   };

@@ -637,7 +637,7 @@ export const AdminOrders = () => {
               ) || 0;
               return (
               <TableRow key={order.id}>
-                <TableCell className="font-mono text-xs">{order.order_code}</TableCell>
+                <TableCell className="font-mono text-xs">{order.order_code}{order.shipping_company_name && <div className="text-xs text-muted-foreground">{order.shipping_company_name}</div>}</TableCell>
                 <TableCell>
                   {order.profiles?.first_name} {order.profiles?.last_name}
                 </TableCell>
@@ -751,7 +751,7 @@ export const AdminOrders = () => {
                   onCheckedChange={() => toggleSelectOrder(order.id)}
                 />
               </TableCell>
-              <TableCell className="font-mono text-xs">{order.order_code}</TableCell>
+              <TableCell className="font-mono text-xs">{order.order_code}{order.shipping_company_name && <div className="text-xs text-muted-foreground">{order.shipping_company_name}</div>}</TableCell>
               <TableCell>
                 {order.profiles?.first_name} {order.profiles?.last_name}
               </TableCell>

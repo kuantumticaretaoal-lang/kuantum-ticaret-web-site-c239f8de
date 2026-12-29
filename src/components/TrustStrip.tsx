@@ -1,11 +1,11 @@
 import { Truck, ShieldCheck, RefreshCw, Headphones, CreditCard } from "lucide-react";
 
 const items = [
-  { icon: Truck, title: "Aynı Gün Kargo", desc: "14:00'a kadar verilen siparişler" },
-  { icon: ShieldCheck, title: "Güvenli Ödeme", desc: "SSL ile korunan altyapı" },
-  { icon: RefreshCw, title: "14 Gün İade", desc: "Koşulsuz iade hakkı" },
-  { icon: Headphones, title: "7/24 Destek", desc: "Canlı destek & WhatsApp" },
-  { icon: CreditCard, title: "Tüm Kartlar", desc: "Taksit imkânı" },
+ {icon:Truck,title:"Kargo Seçenekleri",desc:"Ücreti sepetinizde görün"},
+ {icon:ShieldCheck,title:"Güvenli Alışveriş",desc:"Size ait hesap ve sipariş"},
+ {icon:RefreshCw,title:"İade Bilgileri",desc:"Koşulları politikalarımızda"},
+ {icon:Headphones,title:"Canlı Destek",desc:"Sorularınız için bize yazın"},
+ {icon:CreditCard,title:"Ödeme Seçenekleri",desc:"Nakit veya havale"},
 ];
 
 const TrustStrip = () => {

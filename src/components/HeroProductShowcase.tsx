@@ -1,138 +1,17 @@
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
-import { Link } from "react-router-dom";
-import { Star, ArrowRight } from "lucide-react";
-
-type Product = {
-  id: string;
-  name: string;
-  price: number;
-  images?: { image_url: string }[];
-  rating?: number | null;
-};
-
-const HeroProductShowcase = () => {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [idx, setIdx] = useState(0);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await (supabase as any)
-          .from("products")
-          .select("id, title, price, product_images(image_url)")
-          .order("created_at", { ascending: false })
-          .limit(6);
-        if (Array.isArray(data)) {
-          setProducts(
-            data.map((p: any) => ({
-              id: p.id,
-              name: p.title,
-              price: Number(p.price) || 0,
-              images: p.product_images || [],
-            }))
-          );
-        }
-      } catch {}
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (products.length < 2) return;
-    const t = setInterval(() => setIdx((i) => (i + 1) % products.length), 3800);
-    return () => clearInterval(t);
-  }, [products.length]);
-
-  if (products.length === 0) {
-    return (
-      <div className="hidden lg:flex justify-center lg:justify-end">
-        <div className="bg-white/95 dark:bg-card p-8 rounded-2xl shadow-2xl max-w-md">
-          <img src="/logo.jpg" alt="Kuantum Ticaret" className="w-72 h-auto" />
-        </div>
-      </div>
-    );
-  }
-
-  const current = products[idx];
-  const img = current.images?.[0]?.image_url || "/placeholder.svg";
-
-  return (
-    <div className="hidden lg:flex justify-center lg:justify-end relative">
-      <div className="relative w-[420px] h-[420px]">
-        {/* Back cards for depth */}
-        {[1, 2].map((offset) => {
-          const p = products[(idx + offset) % products.length];
-          const pImg = p?.images?.[0]?.image_url || "/placeholder.svg";
-          return (
-            <motion.div
-              key={`back-${offset}`}
-              className="absolute inset-0 rounded-3xl bg-white dark:bg-card shadow-2xl overflow-hidden"
-              style={{
-                transform: `translate(${offset * 22}px, ${offset * 14}px) rotate(${offset * 3}deg)`,
-                zIndex: 10 - offset,
-                opacity: 0.55 - offset * 0.15,
-              }}
-            >
-              <img src={pImg} alt="" className="w-full h-full object-cover" />
-            </motion.div>
-          );
-        })}
-
-        {/* Front active card */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current.id}
-            initial={{ opacity: 0, y: 30, rotate: -5 }}
-            animate={{ opacity: 1, y: 0, rotate: 0 }}
-            exit={{ opacity: 0, y: -30, rotate: 5 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
-            className="absolute inset-0 rounded-3xl bg-white dark:bg-card shadow-[0_25px_60px_-15px_rgba(0,0,0,0.4)] overflow-hidden z-20"
-          >
-            <Link to={`/products/${current.id}`} className="block h-full">
-              <div className="relative h-3/4">
-                <img
-                  src={img}
-                  alt={current.name}
-                  className="w-full h-full object-cover"
-                  loading="eager"
-                />
-                <div className="absolute top-3 left-3 flex gap-1 bg-black/40 backdrop-blur-md rounded-full px-2.5 py-1 text-white text-xs font-medium">
-                  <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                  <span>Öne Çıkan</span>
-                </div>
-              </div>
-              <div className="p-4 h-1/4 flex items-center justify-between text-foreground">
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold truncate">{current.name}</div>
-                  <div className="text-primary font-bold text-lg">
-                    ₺{current.price.toLocaleString("tr-TR")}
-                  </div>
-                </div>
-                <div className="rounded-full bg-primary text-primary-foreground w-10 h-10 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                  <ArrowRight className="h-5 w-5" />
-                </div>
-              </div>
-            </Link>
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Progress dots */}
-        <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 flex gap-1.5 z-30">
-          {products.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setIdx(i)}
-              className={`h-1.5 rounded-full transition-all ${
-                i === idx ? "w-6 bg-white" : "w-1.5 bg-white/50"
-              }`}
-              aria-label={`Ürün ${i + 1}`}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default HeroProductShowcase;
+import {useEffect,useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {motion,useReducedMotion} from 'framer-motion';
+import {Link} from 'react-router-dom';
+import {ChevronLeft,ChevronRight,Pause,Play,ArrowUpRight} from 'lucide-react';
+import {supabase} from '@/integrations/supabase/client';
+import {hydratePrices,PRICES_CHANGED} from '@/lib/store-prices';
+import {useTranslations} from '@/hooks/use-translations';
+export default function HeroProductShowcase(){
+ const [index,setIndex]=useState(0),[paused,setPaused]=useState(false),[interacting,setInteracting]=useState(false),[visible,setVisible]=useState(!document.hidden);const reduced=useReducedMotion(),{formatPrice}=useTranslations();
+ const query=useQuery({queryKey:['hero-products'],queryFn:async()=>{const {data,error}=await supabase.from('products').select('id,title,price,discounted_price,product_images(image_url)').order('created_at',{ascending:false}).order('id').limit(8);if(error)throw error;return hydratePrices(data||[]);}});const products=query.data||[];
+ useEffect(()=>{const fn=()=>{void query.refetch();};window.addEventListener(PRICES_CHANGED,fn);return()=>window.removeEventListener(PRICES_CHANGED,fn);},[]);
+ useEffect(()=>{const fn=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',fn);return()=>document.removeEventListener('visibilitychange',fn);},[]);
+ useEffect(()=>{if(products.length<2||paused||reduced||interacting||!visible)return;const timer=setTimeout(()=>setIndex(i=>(i+1)%products.length),3800);return()=>clearTimeout(timer);},[index,products.length,paused,reduced,interacting,visible]);
+ const move=(step:number)=>{setPaused(true);setIndex(i=>(i+step+products.length)%products.length);};
+ return <div className="w-full min-w-0" role="region" aria-label="Öne çıkan ürün vitrini" onMouseEnter={()=>setInteracting(true)} onMouseLeave={()=>setInteracting(false)} onFocusCapture={()=>setInteracting(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setInteracting(false);}}><div className="relative mx-auto h-[330px] sm:h-[400px] max-w-[510px]" style={{perspective:1000}}>{products.length===0?<div className="absolute inset-8 bg-card rounded-3xl p-8 flex items-center justify-center"><img src="/logo.jpg" alt="Kuantum Ticaret" className="w-full"/>{query.isError&&<button onClick={()=>query.refetch()} className="text-primary">Tekrar Dene</button>}</div>:products.map((p,i)=>{let offset=(i-index+products.length)%products.length;if(offset>products.length/2)offset-=products.length;const active=offset===0,shown=Math.abs(offset)<=1;return <motion.div key={p.id} aria-hidden={!active} initial={false} animate={{x:offset*105,scale:active?1:0.78,rotateY:offset*-15,opacity:shown?(active?1:0.5):0,z:active?0:-80}} transition={{duration:reduced?0:0.8,ease:[0.22,1,0.36,1]}} className="absolute top-2 bottom-2 left-[12%] right-[12%] bg-card text-card-foreground rounded-3xl overflow-hidden shadow-2xl border border-primary-foreground/20" style={{zIndex:active?20:10-Math.abs(offset),pointerEvents:active?'auto':'none',visibility:shown?'visible':'hidden'}}><Link tabIndex={active?0:-1} to={`/products/${p.id}`} className="block h-full"><div className="h-[72%] bg-muted/40 p-5 relative"><img src={p.product_images?.[0]?.image_url||'/logo.jpg'} alt={active?p.title:''} className="h-full w-full object-contain" loading={shown?'eager':'lazy'}/><span className="absolute left-4 top-4 rounded-full bg-primary text-primary-foreground px-3 py-1 text-xs font-bold">KEŞFET</span></div><div className="p-4 flex items-center justify-between gap-2 h-[28%]"><div className="min-w-0"><p className="font-semibold text-sm line-clamp-2">{p.title}</p><p className="text-xl font-black mt-1">{formatPrice(Number(p.discounted_price??p.price))}</p></div><ArrowUpRight className="shrink-0 text-primary"/></div></Link></motion.div>;})}</div>{products.length>1&&<div className="flex items-center justify-center gap-4 mt-5"><button aria-label="Önceki ürün" className="vitrine-control" onClick={()=>move(-1)}><ChevronLeft className="h-5 w-5"/></button><span className="text-sm tabular-nums">{index+1} / {products.length}</span><button aria-label={paused?'Vitrini devam ettir':'Vitrini duraklat'} className="vitrine-control" onClick={()=>setPaused(v=>!v)}>{paused?<Play className="h-4 w-4"/>:<Pause className="h-4 w-4"/>}</button><button aria-label="Sonraki ürün" className="vitrine-control" onClick={()=>move(1)}><ChevronRight className="h-5 w-5"/></button></div>}</div>;
+}

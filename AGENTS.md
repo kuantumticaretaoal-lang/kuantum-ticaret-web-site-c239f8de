@@ -12,3 +12,5 @@
 - Bun's text lockfile is the authoritative dependency lock; do not retain a stale npm lock that reinstalls vulnerable packages.
 - Customer checkout uses the atomic verified-cart operation; client totals never authorize order writes, so financial snapshots cannot be forged.
 - The administrative advisor uses the server-only AI Gateway SDK and validated user/assistant turns; server instructions and administrator access remain authoritative.
+- Storefront prices use the shared server price operation, and checkout revalidates them so scheduled discounts never rewrite settled orders.
+- Product suggestions validate optional sessions server-side and remain administrator-only so guest names cannot impersonate account ownership.

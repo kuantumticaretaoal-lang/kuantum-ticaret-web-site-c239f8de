@@ -18,6 +18,8 @@ const FavoritesPage = () => {
   const { toast } = useToast();
   const { favorites, toggleFavorite, loading: favLoading } = useFavorites();
   const [products, setProducts] = useState<any[]>([]);
+  const [priceVersion, setPriceVersion] = useState(0);
+  useEffect(()=>{const fn=()=>setPriceVersion(v=>v+1);window.addEventListener(PRICES_CHANGED,fn);return()=>window.removeEventListener(PRICES_CHANGED,fn);},[]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,7 +56,7 @@ const FavoritesPage = () => {
     if (!favLoading) {
       loadFavoriteProducts();
     }
-  }, [favorites, favLoading]);
+  }, [favorites, favLoading, priceVersion]);
 
   const handleAddToCart = async (productId: string) => {
     const { error } = await addToCart(productId, 1);
